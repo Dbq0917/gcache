@@ -292,7 +292,6 @@ func (c *ARC) remove(key interface{}) bool {
 		c.t1.Remove(key, elt)
 		item := c.items[key]
 		delete(c.items, key)
-		c.b1.PushFront(key)
 		if c.evictedFunc != nil {
 			c.evictedFunc(key, item.value)
 		}
@@ -303,7 +302,6 @@ func (c *ARC) remove(key interface{}) bool {
 		c.t2.Remove(key, elt)
 		item := c.items[key]
 		delete(c.items, key)
-		c.b2.PushFront(key)
 		if c.evictedFunc != nil {
 			c.evictedFunc(key, item.value)
 		}

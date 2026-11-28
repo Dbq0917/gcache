@@ -80,6 +80,89 @@ func TestARCGetIFPresent(t *testing.T) {
 	testGetIFPresent(t, TYPE_ARC)
 }
 
+func TestARCRemoveRefillEntersT1(t *testing.T) {
+	gc := New(4).ARC().Build().(*ARC)
+
+	for i := 0; i < 4; i++ {
+		if err := gc.Set(i, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 3; i++ {
+		if _, err := gc.Get(i); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, key := range []interface{}{0, 1, 2} {
+		if !gc.t2.Has(key) {
+			t.Fatalf("key %v should be in t2", key)
+		}
+	}
+	if !gc.t1.Has(3) {
+		t.Fatalf("key 3 should be in t1")
+	}
+
+	for _, key := range []interface{}{0, 3} {
+		if !gc.Remove(key) {
+			t.Fatalf("key %v should be removed", key)
+		}
+		if gc.b1.Has(key) || gc.b2.Has(key) {
+			t.Fatalf("removed key %v should not be added to a ghost list", key)
+		}
+	}
+
+	for _, key := range []interface{}{0, 3} {
+		if err := gc.Set(key, key); err != nil {
+			t.Fatal(err)
+		}
+		if !gc.t1.Has(key) || gc.t2.Has(key) {
+			t.Fatalf("refilled key %v should enter t1", key)
+		}
+	}
+}
+
+func TestARCRemoveKeepsCapacityGhosts(t *testing.T) {
+	gc := New(3).ARC().Build().(*ARC)
+
+	for i := 0; i < 3; i++ {
+		if err := gc.Set(i, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 3; i++ {
+		if _, err := gc.Get(i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := gc.Set(3, 3); err != nil {
+		t.Fatal(err)
+	}
+	if err := gc.Set(4, 4); err != nil {
+		t.Fatal(err)
+	}
+
+	if !gc.b1.Has(3) {
+		t.Fatalf("key 3 should be retained in b1")
+	}
+	if !gc.b2.Has(0) {
+		t.Fatalf("key 0 should be retained in b2")
+	}
+
+	if !gc.Remove(2) {
+		t.Fatalf("key 2 should be removed from t2")
+	}
+	if !gc.Remove(4) {
+		t.Fatalf("key 4 should be removed from t1")
+	}
+	if gc.b1.Len() != 1 || !gc.b1.Has(3) || gc.b1.Has(4) {
+		t.Fatalf("b1 should only contain the capacity eviction of key 3")
+	}
+	if gc.b2.Len() != 1 || !gc.b2.Has(0) || gc.b2.Has(2) {
+		t.Fatalf("b2 should only contain the capacity eviction of key 0")
+	}
+}
+
 func TestARCHas(t *testing.T) {
 	gc := buildTestLoadingCacheWithExpiration(t, TYPE_ARC, 2, 10*time.Millisecond)
 
